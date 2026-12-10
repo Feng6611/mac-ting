@@ -1,0 +1,13 @@
+{
+  "name": "ting",
+  "identifier": "dev.kkuk.ting",
+  "version": "0.1.0",
+  "out": "build",
+  "macos": {
+    "infoPlist": {
+      "CFBundleDisplayName": "听录",
+      "CFBundleDevelopmentRegion": "zh-Hans",
+      "CFBundleLocalizations": ["zh-Hans"]
+    }
+  }
+}

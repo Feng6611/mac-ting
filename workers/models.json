@@ -1,0 +1,128 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "id": "sensevoice-small-int8",
+      "name": "SenseVoice-Small (推荐)",
+      "engine": "sherpa-onnx",
+      "recognizer": "sense-voice",
+      "description": "速度极快，自带中文标点与数字规整，支持普通话/粤语/中英混读，Apple Silicon 与 Intel Mac 均流畅。",
+      "recommended": true,
+      "languages": ["zh", "yue", "en", "ja", "ko"],
+      "intelReady": true,
+      "sizeMb": 230,
+      "vadModelPath": "silero-vad/silero_vad.onnx",
+      "asrModelPath": "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/model.int8.onnx",
+      "tokensPath": "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/tokens.txt",
+      "useItn": true,
+      "assets": [
+        {
+          "id": "silero-vad",
+          "kind": "vad",
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx",
+          "archive": "none",
+          "targetDir": "silero-vad",
+          "checkFiles": ["silero_vad.onnx"],
+          "sizeMb": 1
+        },
+        {
+          "id": "sensevoice-small-int8",
+          "kind": "asr",
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2",
+          "archive": "tar.bz2",
+          "targetDir": "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17",
+          "checkFiles": ["model.int8.onnx", "tokens.txt"],
+          "sizeMb": 229
+        }
+      ]
+    },
+    {
+      "id": "paraformer-zh-2024",
+      "name": "Paraformer-zh (中文精转 + 标点)",
+      "engine": "sherpa-onnx",
+      "recognizer": "paraformer",
+      "description": "阿里达摩院工业级普通话模型，搭配 CT-Transformer 中文标点模型，长访谈稳定扎实。",
+      "recommended": false,
+      "languages": ["zh", "en"],
+      "intelReady": true,
+      "sizeMb": 380,
+      "vadModelPath": "silero-vad/silero_vad.onnx",
+      "asrModelPath": "sherpa-onnx-paraformer-zh-2024-03-09/model.int8.onnx",
+      "tokensPath": "sherpa-onnx-paraformer-zh-2024-03-09/tokens.txt",
+      "punctModelPath": "sherpa-onnx-punct-ct-transformer-zh-en-vocab272727-2024-04-12-int8/model.int8.onnx",
+      "assets": [
+        {
+          "id": "silero-vad",
+          "kind": "vad",
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx",
+          "archive": "none",
+          "targetDir": "silero-vad",
+          "checkFiles": ["silero_vad.onnx"],
+          "sizeMb": 1
+        },
+        {
+          "id": "paraformer-zh-2024",
+          "kind": "asr",
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-paraformer-zh-2024-03-09.tar.bz2",
+          "archive": "tar.bz2",
+          "targetDir": "sherpa-onnx-paraformer-zh-2024-03-09",
+          "checkFiles": ["model.int8.onnx", "tokens.txt"],
+          "sizeMb": 250
+        },
+        {
+          "id": "punct-ct-transformer-int8",
+          "kind": "punctuation",
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/punctuation-models/sherpa-onnx-punct-ct-transformer-zh-en-vocab272727-2024-04-12-int8.tar.bz2",
+          "archive": "tar.bz2",
+          "targetDir": "sherpa-onnx-punct-ct-transformer-zh-en-vocab272727-2024-04-12-int8",
+          "checkFiles": ["model.int8.onnx", "tokens.json"],
+          "sizeMb": 129
+        }
+      ]
+    },
+    {
+      "id": "paraformer-zh-small",
+      "name": "Paraformer-zh Small (轻量极速)",
+      "engine": "sherpa-onnx",
+      "recognizer": "paraformer",
+      "description": "体积小、内存占用极低，适合老款 Intel Mac 快速批量出初稿，附带中文标点。",
+      "recommended": false,
+      "languages": ["zh"],
+      "intelReady": true,
+      "sizeMb": 210,
+      "vadModelPath": "silero-vad/silero_vad.onnx",
+      "asrModelPath": "sherpa-onnx-paraformer-zh-small-2024-03-09/model.int8.onnx",
+      "tokensPath": "sherpa-onnx-paraformer-zh-small-2024-03-09/tokens.txt",
+      "punctModelPath": "sherpa-onnx-punct-ct-transformer-zh-en-vocab272727-2024-04-12-int8/model.int8.onnx",
+      "assets": [
+        {
+          "id": "silero-vad",
+          "kind": "vad",
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx",
+          "archive": "none",
+          "targetDir": "silero-vad",
+          "checkFiles": ["silero_vad.onnx"],
+          "sizeMb": 1
+        },
+        {
+          "id": "paraformer-zh-small",
+          "kind": "asr",
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-paraformer-zh-small-2024-03-09.tar.bz2",
+          "archive": "tar.bz2",
+          "targetDir": "sherpa-onnx-paraformer-zh-small-2024-03-09",
+          "checkFiles": ["model.int8.onnx", "tokens.txt"],
+          "sizeMb": 80
+        },
+        {
+          "id": "punct-ct-transformer-int8",
+          "kind": "punctuation",
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/punctuation-models/sherpa-onnx-punct-ct-transformer-zh-en-vocab272727-2024-04-12-int8.tar.bz2",
+          "archive": "tar.bz2",
+          "targetDir": "sherpa-onnx-punct-ct-transformer-zh-en-vocab272727-2024-04-12-int8",
+          "checkFiles": ["model.int8.onnx", "tokens.json"],
+          "sizeMb": 129
+        }
+      ]
+    }
+  ]
+}

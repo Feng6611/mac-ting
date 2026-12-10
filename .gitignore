@@ -1,0 +1,9 @@
+/build/
+/dist/
+/ting
+*.app
+.DS_Store
+workers/.venv/
+workers/__pycache__/
+*.pyc
+/tmp/
