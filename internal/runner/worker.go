@@ -40,6 +40,16 @@ func findUV() (string, bool) {
 	return "", false
 }
 
+func defaultUserVenvDir() string {
+	if env := os.Getenv("UV_PROJECT_ENVIRONMENT"); env != "" {
+		return env
+	}
+	if cfg, err := os.UserConfigDir(); err == nil {
+		return filepath.Join(cfg, "Ting", "venv")
+	}
+	return ""
+}
+
 func ResolveCommand(workersDir string) []string {
 	script := filepath.Join(workersDir, "asr_worker.py")
 	if python := os.Getenv("TING_PYTHON"); python != "" {
@@ -48,6 +58,11 @@ func ResolveCommand(workersDir string) []string {
 	venv := filepath.Join(workersDir, ".venv", "bin", "python")
 	if path, err := exec.LookPath(venv); err == nil {
 		return []string{path, script}
+	}
+	if userVenv := defaultUserVenvDir(); userVenv != "" {
+		if path, err := exec.LookPath(filepath.Join(userVenv, "bin", "python")); err == nil {
+			return []string{path, script}
+		}
 	}
 	if uv, ok := findUV(); ok {
 		return []string{uv, "run", "--project", workersDir, "python", script}
@@ -109,6 +124,12 @@ func (w Worker) Transcribe(ctx context.Context, audioPath, modelID, modelsDir st
 func workerCommand(ctx context.Context, workersDir string, args ...string) *exec.Cmd {
 	base := ResolveCommand(workersDir)
 	cmd := exec.CommandContext(ctx, base[0], append(base[1:], args...)...)
+	// Keep uv's virtualenv in a writable user dir when workersDir lives inside a read-only .app bundle.
+	if os.Getenv("UV_PROJECT_ENVIRONMENT") == "" {
+		if venv := defaultUserVenvDir(); venv != "" {
+			cmd.Env = append(os.Environ(), "UV_PROJECT_ENVIRONMENT="+venv)
+		}
+	}
 	// uv may spawn a Python child. Cancel the process group, including that child.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error {

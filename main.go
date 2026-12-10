@@ -10,18 +10,19 @@ import (
 	_ "github.com/egoist/mygo/locales/zh-Hans"
 	"github.com/egoist/mygo/ui"
 
+	"ting/internal/core"
 	"ting/internal/fake"
 	"ting/internal/model"
 	tingui "ting/internal/ui"
 )
 
-// openService returns the backend service. Phase 2 integration wires core.Open
-// here when TING_FAKE != "1".
+// openService returns the real SQLite + local-ASR core service, or the
+// in-memory fake service when TING_FAKE=1.
 func openService() (model.Service, error) {
 	if os.Getenv("TING_FAKE") == "1" {
 		return fake.New(), nil
 	}
-	return fake.New(), nil
+	return core.Open(core.Options{})
 }
 
 func main() {

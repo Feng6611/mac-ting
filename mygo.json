@@ -3,6 +3,8 @@
   "identifier": "dev.kkuk.ting",
   "version": "0.1.0",
   "out": "build",
+  "resources": ["workers"],
+  "resourcesExclude": ["**/.venv/**", "**/__pycache__/**", "**/tests/**"],
   "macos": {
     "infoPlist": {
       "CFBundleDisplayName": "听录",
