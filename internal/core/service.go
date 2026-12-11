@@ -111,7 +111,7 @@ func findWorkersDir(override string) (string, error) {
 	var candidates []string
 	if exe, err := os.Executable(); err == nil {
 		dir := filepath.Dir(exe)
-		candidates = append(candidates, filepath.Join(dir, "workers"), filepath.Join(dir, "..", "Resources", "workers"))
+		candidates = append(candidates, filepath.Join(dir, "..", "Resources"), filepath.Join(dir, "workers"))
 	}
 	candidates = append(candidates, "workers")
 	for _, dir := range candidates {

@@ -15,9 +15,11 @@ import (
 
 func TestWorkerStreamsAndCancels(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("TING_PYTHON", "/bin/sh")
-	script := `case "$1" in
-check-env) printf '%s\n' '{"arch":"worker","pythonPath":"fake-python","sherpaAvailable":true,"sherpaVersion":"test"}' ;;
+	helper := filepath.Join(dir, "ting-asr")
+	t.Setenv("TING_ASR_HELPER", helper)
+	script := `#!/bin/sh
+case "$1" in
+check-env) printf '%s\n' '{"arch":"worker","sherpaAvailable":true,"sherpaVersion":"test"}' ;;
 download)
   [ "$2" = --model-id ] && [ "$3" = demo ] && [ "${9}" = https://mirror.invalid/ ] || exit 1
   printf '%s\n' '{"type":"progress","percent":50}' '{"type":"done"}' ;;
@@ -28,7 +30,7 @@ transcribe)
     *) printf '%s\n' '{"type":"segment","text":"调研"}' '{"type":"done","elapsedMs":20}' ;;
   esac ;;
 esac`
-	if err := os.WriteFile(filepath.Join(dir, "asr_worker.py"), []byte(script), 0o600); err != nil {
+	if err := os.WriteFile(helper, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	env, err := CheckEnv(t.Context(), dir, dir, "")

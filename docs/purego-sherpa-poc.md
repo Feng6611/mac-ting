@@ -1,5 +1,7 @@
 # Ting 用 purego 运行 sherpa-onnx
 
+本文记录 c5fa68b 的 PoC 和当时的 Python 对照实验。当前 worker 的构建和运行步骤见 [workers/README.md](../workers/README.md)。
+
 **可以进入迁移验证。** Go CLI 在 Apple Silicon 原生与 Rosetta x86_64 下均以 `CGO_ENABLED=0` 完成 Silero VAD + SenseVoice-Small int8 转写。原生 arm64 的全部段事件与 Python worker 一致。Rosetta 与原生版切段一致，部分识别文字有差异。正式发布仍需验证签名后的应用包和实体 Intel Mac。
 
 ## 实现

@@ -26,6 +26,15 @@ func openService() (model.Service, error) {
 }
 
 func main() {
+	// MyGo runs the app in binding generation mode before the ASR build
+	// command. The native UI has no bindings and needs no database in that mode.
+	if os.Getenv("MYGO_GENERATE") != "" {
+		if err := mygo.App.Run(); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+
 	svc, err := openService()
 	if err != nil {
 		log.Fatal(err)

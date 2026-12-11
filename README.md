@@ -15,9 +15,8 @@
 | 依赖 | 用途 | 安装 |
 |---|---|---|
 | `ffmpeg` | 把各种音视频解码成 16 kHz 单声道 WAV | `brew install ffmpeg` |
-| `uv` | 首次运行时安装转写 Worker 的 Python 环境（sherpa-onnx） | `brew install uv` |
 
-识别模型在应用内下载（SenseVoice-Small 约 230 MB），存放在 `~/Library/Application Support/Ting/`。首次装依赖和下载模型需要联网，之后全程离线。
+应用包自带 Go 转写子进程、sherpa-onnx 和 ONNX Runtime，无需安装 Python 或 uv。在应用内下载识别模型后即可离线转写。模型保存在 `~/Library/Application Support/Ting/models/`。
 
 ## 安装
 
@@ -30,11 +29,16 @@ xattr -dr com.apple.quarantine /Applications/ting.app
 ## 开发
 
 ```sh
-TING_FAKE=1 go tool mygo dev      # 样例数据
-go tool mygo dev                  # 真实数据
-CGO_ENABLED=0 go test ./...
-python3 -m unittest discover -s workers/tests
+export CGO_ENABLED=0
+sh scripts/build-asr.sh         # 首次开发运行，或修改 ASR helper 后
+TING_FAKE=1 go tool mygo dev    # 样例数据
+go tool mygo dev                # 真实数据
+go test ./...
+go vet ./...
+go tool mygo vet .
 go tool mygo build -platform darwin/universal
 ```
+
+打包会自动构建并签入 universal helper 和两份动态库。脚本首次从 GitHub 下载固定版本的运行库并校验 SHA-256，也可通过 `TING_SHERPA_ARCHIVE` 传入本地原始压缩包，或通过 `TING_SHERPA_SOURCE_LIB` 传入已解压的 `lib/` 路径。
 
 架构与数据模型见 [docs/PLAN.md](docs/PLAN.md)，Worker 协议见 [workers/README.md](workers/README.md)。

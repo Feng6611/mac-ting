@@ -53,13 +53,9 @@ func (a *App) modelsModal(c *ui.Context) {
 					sherpaLbl = "sherpa-onnx " + a.env.SherpaVersion
 				}
 				if !a.env.SherpaAvailable {
-					if a.env.UVAvailable {
-						sherpaLbl = "首次转写将由 uv 自动安装 sherpa-onnx"
-					} else {
-						sherpaLbl = "缺少 uv / sherpa-onnx"
-					}
+					sherpaLbl = "sherpa-onnx 运行库不可用"
 				}
-				statusChip(c, sherpaLbl, a.env.SherpaAvailable || a.env.UVAvailable)
+				statusChip(c, sherpaLbl, a.env.SherpaAvailable)
 			})
 			if a.env.ModelsDir != "" {
 				ui.Text(c, "权重目录："+a.env.ModelsDir).FontSize(11).TextColor(t.TextMuted).SingleLine()

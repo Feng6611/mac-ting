@@ -1,23 +1,23 @@
 # 听录离线转写 Worker
 
-在仓库根目录执行 `uv sync --project workers`，再检查运行环境：
+从仓库根目录构建并执行独立的 Go 子进程。应用打包时会自动构建它并拷贝运行库。
 
 ```sh
-uv run --project workers python workers/asr_worker.py check-env
-```
+CGO_ENABLED=0 sh scripts/build-asr.sh
+helper=resources/darwin/ting-asr/ting-asr
+"$helper" check-env
 
-Apple Silicon 使用原生 arm64 Python，Intel Mac 使用原生 x86_64 Python（Worker 报告为 `amd64`）。两者均通过 sherpa-onnx 在 CPU 上推理。首次安装依赖和下载模型需要联网。模型就绪后，音频和转写结果均在本机处理。
-
-```sh
-uv run --project workers python workers/asr_worker.py download \
+"$helper" download \
   --model-id sensevoice-small-int8 --models-dir ./local-models --registry workers/models.json
 
-uv run --project workers python workers/asr_worker.py transcribe \
+"$helper" transcribe \
   --audio recording.wav --model-id sensevoice-small-int8 \
   --models-dir ./local-models --registry workers/models.json
 ```
 
-输入为 16 kHz 单声道 16-bit PCM WAV。标准输出为 UTF-8 JSONL，每识别完一段即输出对应时间戳和文本。
+Apple Silicon 与 Intel Mac 均用 sherpa-onnx 在 CPU 上推理。输入为 16 kHz 单声道 16-bit PCM WAV。标准输出为 UTF-8 JSONL，诊断信息写入 stderr。模型下载完成后，音频和转写结果均在本机处理。
+
+开发时可通过 `TING_ASR_HELPER` 指向单独编译的 helper，并通过 `TING_SHERPA_LIB` 指向两份 v2.0.4 动态库所在的目录。默认从 helper 所在目录加载动态库。
 
 ## 添加本地模型
 

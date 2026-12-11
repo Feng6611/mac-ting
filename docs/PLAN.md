@@ -27,13 +27,17 @@
 - `segments(id, transcript_id, seq, start_ms, end_ms, original_text, edited_text, highlighted, note, speaker)` — 索引 `(transcript_id, seq)`。
 - `undo_log(id, recording_id, action_label, before_json, after_json, undone, created_at)` — 支持单录音维度的撤销/重做栈。
 
-## Worker 协议（`workers/`）
+## Worker 协议
 
-主程序通过子进程调用 `workers/asr_worker.py`（优先 `uv run --project workers python workers/asr_worker.py`，支持 `TING_PYTHON` 覆盖），stdout 输出严格 JSONL（对应 `model.WorkerEvent`）：
+主程序通过独立进程启动应用包内的 `ting-asr`。Worker 通过 purego 加载同目录的 sherpa-onnx v2.0.4 C API 和 ONNX Runtime。stdout 输出 JSONL（任务事件对应 `model.WorkerEvent`），原生日志写入 stderr。
 
-- `check-env`：返回运行环境 JSON（`arch`, `pythonPath`, `sherpaAvailable`, `sherpaVersion`）。
+- `check-env`：返回运行环境 JSON（`arch`、`sherpaAvailable`、`sherpaVersion`，探测失败时包含 `error`）。
 - `download --model-id <id> --models-dir <dir> --registry <models.json> [--mirror <prefix>]`：下载缺失资产并原子解压，流式输出 `status` / `progress` / `done` / `error`。
-- `transcribe --audio <wav> --model-id <id> --models-dir <dir> --registry <models.json> [--threads N]`：使用 Silero VAD 对长音频切段并逐段识别，每完成一段立刻输出 `segment` 与 `progress`，最后输出 `done`。
+- `transcribe --audio <wav> --model-id <id> --models-dir <dir> --registry <models.json> [--threads N]`：使用 Silero VAD 对长音频切段并逐段识别，每完成一段立刻输出 非空 `segment` 文本和 `progress`，最后输出 `done`。
+
+下载使用模型目录级锁，确保多个进程共享的资源只安装一次。文件通过 `checkFiles` 校验后才发布，重装压缩包时用原子目录交换保留失败前的模型。取消下载会清理暂存文件，取消转写会终止子进程。
+
+MyGo 将 `workers/models.json` 打包至 `Contents/Resources/models.json`，将 universal helper 和动态库打包至 `Contents/Resources/ting-asr/` 并签署其中的代码。应用环境状态保留旧契约中的 `UVAvailable=false` 与空 `PythonPath`。
 
 ## 分工与写入边界
 
@@ -41,13 +45,13 @@
 |---|---|---|---|
 | 0 | 主 agent（监工） | `go.mod`、`mygo.json`、`AGENTS.md`、`docs/PLAN.md`、`internal/model/`、`internal/fake/`、`workers/models.json` | — |
 | 1a | Codex-Core | `internal/store/`、`internal/media/`、`internal/runner/`、`internal/core/` | 冻结契约 `internal/model/` |
-| 1b | Codex-Worker | `workers/pyproject.toml`、`workers/asr_worker.py`、`workers/tests/`、`workers/README.md` | `internal/model/protocol.go`、`workers/models.json` |
+| 1b | Codex-Worker | `cmd/ting-asr/`、`internal/sherpa/`、`workers/README.md` | `internal/model/protocol.go`、`workers/models.json` |
 | 1c | Codex-UI | `main.go`、`internal/ui/` | 冻结契约 `internal/model/` + `internal/fake/` |
 | 2 | 主 agent（监工） | 合并验证、`CGO_ENABLED=0` 双架构编译、`go tool mygo vet .`、真实中文音频端到端实测、浅色/深色截图自审 | 1a–1c |
 
 ## 验收标准
 
 1. `CGO_ENABLED=0 go build ./...` 与 `CGO_ENABLED=0 GOARCH=amd64 go build ./...` 全部通过（确保 Intel Mac 编译兼容）。
-2. `CGO_ENABLED=0 go test ./...`、`go tool mygo vet .` 与 `python3 -m unittest discover -s workers/tests` 全部通过。
+2. `CGO_ENABLED=0 go test ./...`、`CGO_ENABLED=0 go vet ./...` 与 `go tool mygo vet .` 全部通过。
 3. 端到端真机测试：生成真实中文语音录音，经 `ImportFiles` → `DownloadModel(sensevoice-small-int8)` → `StartTranscribe` 成功输出准确带标点的中文分段文本，修订文字后重跑另一模型不覆盖修订，`Undo`/`Redo` 正常，导出 Markdown/TXT/SRT 原子落盘且内容准确。
 4. 界面验收：浅色与深色模式截图检查三栏对齐、波形播放器、逐字稿校对区、版本切换、模型管理弹窗与导出弹窗无遮挡错位。

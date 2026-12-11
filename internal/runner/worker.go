@@ -31,50 +31,25 @@ type Worker struct {
 
 var _ Backend = Worker{}
 
-func findUV() (string, bool) {
-	for _, candidate := range []string{"uv", "/opt/homebrew/bin/uv", "/usr/local/bin/uv"} {
-		if path, err := exec.LookPath(candidate); err == nil {
-			return path, true
+// resolveHelper prefers the bundled worker. Development builds can use the
+// staged resource beside the repository registry or an explicit override.
+func resolveHelper(workersDir string) string {
+	if override := os.Getenv("TING_ASR_HELPER"); override != "" {
+		return override
+	}
+	if exe, err := os.Executable(); err == nil {
+		bundled := filepath.Join(filepath.Dir(exe), "..", "Resources", "ting-asr", "ting-asr")
+		if path, err := exec.LookPath(bundled); err == nil {
+			return path
 		}
 	}
-	return "", false
-}
-
-func defaultUserVenvDir() string {
-	if env := os.Getenv("UV_PROJECT_ENVIRONMENT"); env != "" {
-		return env
-	}
-	if cfg, err := os.UserConfigDir(); err == nil {
-		return filepath.Join(cfg, "Ting", "venv")
-	}
-	return ""
-}
-
-func ResolveCommand(workersDir string) []string {
-	script := filepath.Join(workersDir, "asr_worker.py")
-	if python := os.Getenv("TING_PYTHON"); python != "" {
-		return []string{python, script}
-	}
-	venv := filepath.Join(workersDir, ".venv", "bin", "python")
-	if path, err := exec.LookPath(venv); err == nil {
-		return []string{path, script}
-	}
-	if userVenv := defaultUserVenvDir(); userVenv != "" {
-		if path, err := exec.LookPath(filepath.Join(userVenv, "bin", "python")); err == nil {
-			return []string{path, script}
-		}
-	}
-	if uv, ok := findUV(); ok {
-		return []string{uv, "run", "--project", workersDir, "python", script}
-	}
-	return []string{"python3", script}
+	return filepath.Join(filepath.Dir(workersDir), "resources", "darwin", "ting-asr", "ting-asr")
 }
 
 func CheckEnv(ctx context.Context, workersDir, modelsDir, ffmpegPath string) (model.EnvStatus, error) {
 	ffmpeg, hasFFmpeg := media.FindFFmpeg(ffmpegPath)
-	_, hasUV := findUV()
 	status := model.EnvStatus{
-		Arch: runtime.GOARCH, FFmpegAvailable: hasFFmpeg, FFmpegPath: ffmpeg, UVAvailable: hasUV,
+		Arch: runtime.GOARCH, FFmpegAvailable: hasFFmpeg, FFmpegPath: ffmpeg,
 		ModelsDir: modelsDir, WorkersDir: workersDir,
 	}
 	probeCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
@@ -88,14 +63,12 @@ func CheckEnv(ctx context.Context, workersDir, modelsDir, ffmpegPath string) (mo
 	}
 	if err == nil {
 		var probe struct {
-			PythonPath      string `json:"pythonPath"`
 			SherpaAvailable bool   `json:"sherpaAvailable"`
 			SherpaVersion   string `json:"sherpaVersion"`
 			Error           string `json:"error"`
 		}
 		err = json.Unmarshal(out, &probe)
 		if err == nil {
-			status.PythonPath = probe.PythonPath
 			status.SherpaAvailable = probe.SherpaAvailable
 			status.SherpaVersion = probe.SherpaVersion
 			status.Error = probe.Error
@@ -122,24 +95,18 @@ func (w Worker) Transcribe(ctx context.Context, audioPath, modelID, modelsDir st
 }
 
 func workerCommand(ctx context.Context, workersDir string, args ...string) *exec.Cmd {
-	base := ResolveCommand(workersDir)
-	cmd := exec.CommandContext(ctx, base[0], append(base[1:], args...)...)
-	// Keep uv's virtualenv in a writable user dir when workersDir lives inside a read-only .app bundle.
-	if os.Getenv("UV_PROJECT_ENVIRONMENT") == "" {
-		if venv := defaultUserVenvDir(); venv != "" {
-			cmd.Env = append(os.Environ(), "UV_PROJECT_ENVIRONMENT="+venv)
-		}
-	}
-	// uv may spawn a Python child. Cancel the process group, including that child.
+	cmd := exec.CommandContext(ctx, resolveHelper(workersDir), args...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	sig := syscall.SIGKILL
+	if len(args) != 0 && args[0] == "download" {
+		sig = syscall.SIGTERM // allow staging cleanup, with WaitDelay as a backstop
+	}
 	cmd.Cancel = func() error {
-		if err := syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL); err != nil {
-			if err == syscall.ESRCH {
-				return os.ErrProcessDone
-			}
-			return err
+		err := syscall.Kill(-cmd.Process.Pid, sig)
+		if err == syscall.ESRCH {
+			return os.ErrProcessDone
 		}
-		return nil
+		return err
 	}
 	cmd.WaitDelay = time.Second
 	return cmd
@@ -159,7 +126,7 @@ func (w Worker) stream(ctx context.Context, onEvent func(model.WorkerEvent), arg
 	}
 	lines := bufio.NewScanner(stdout)
 	lines.Buffer(make([]byte, 64*1024), 4*1024*1024)
-	var streamErr error
+	var streamErr, eventErr error
 	done := false
 	for lines.Scan() {
 		if len(bytes.TrimSpace(lines.Bytes())) == 0 {
@@ -177,7 +144,7 @@ func (w Worker) stream(ctx context.Context, onEvent func(model.WorkerEvent), arg
 		case "done":
 			done = true
 		case "error":
-			streamErr = fmt.Errorf("worker error %s: %s", event.Code, event.Message)
+			eventErr = fmt.Errorf("worker error %s: %s", event.Code, event.Message)
 		}
 		if streamErr != nil {
 			break
@@ -187,11 +154,15 @@ func (w Worker) stream(ctx context.Context, onEvent func(model.WorkerEvent), arg
 		streamErr = lines.Err()
 	}
 	if streamErr != nil {
+		_ = stdout.Close()
 		_ = cmd.Cancel()
 	}
 	waitErr := cmd.Wait()
 	if streamErr != nil {
 		return workerError(ctx, streamErr, &stderr)
+	}
+	if eventErr != nil {
+		return workerError(ctx, eventErr, &stderr)
 	}
 	if waitErr != nil {
 		return workerError(ctx, waitErr, &stderr)

@@ -15,7 +15,8 @@
   - `internal/core/`：`model.Service` 真实实现与多格式导出器。
   - `internal/fake/`：`model.Service` 内存假实现（`TING_FAKE=1`），含中文调研样例数据与可播放测试音频。
   - `internal/ui/`：MyGo 原生三栏界面与 `mygo/audio` 音文联动播放器。
-  - `workers/`：基于 `uv` + `sherpa-onnx` 的离线中文语音转写与模型下载 Worker（`models.json`、`asr_worker.py`）。
+  - `cmd/ting-asr/` 与 `internal/sherpa/`：Go 子进程、模型下载，以及通过 purego 调用 sherpa-onnx C API。
+  - `workers/models.json`：应用和子进程共用的模型注册表。
 - **MyGo 规范**：用法查已固定版本源码 `go list -m -f '{{.Dir}}' github.com/egoist/mygo` 及其 `docs/ui/`、`docs/audio.md`；严格遵守 `.agents/skills/mygo-maintenance/SKILL.md`。
 - **零 CGO 与跨架构**：全程保持 `CGO_ENABLED=0`，确保同时支持 `GOARCH=arm64` 与 `GOARCH=amd64`（Intel Mac）。
 - **常用验证命令**：
@@ -23,6 +24,7 @@
   - `CGO_ENABLED=0 GOARCH=amd64 go build ./...`
   - `CGO_ENABLED=0 go test ./...`
   - `go tool mygo vet .`
+  - 准备开发运行库和子进程：`CGO_ENABLED=0 sh scripts/build-asr.sh`
   - 开发运行：`TING_FAKE=1 go tool mygo dev`（样例数据）或 `go tool mygo dev`（真实数据）
-  - 打包：`go tool mygo build`
-  - Worker 测试：`python3 -m unittest discover -s workers/tests`
+  - 打包：`CGO_ENABLED=0 go tool mygo build -platform darwin/universal`
+  - Worker 测试：`CGO_ENABLED=0 go test ./cmd/ting-asr ./internal/sherpa ./internal/runner`

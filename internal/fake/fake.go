@@ -691,10 +691,8 @@ func (s *Service) Environment(ctx context.Context) (model.EnvStatus, error) {
 		Arch:            runtime.GOARCH,
 		FFmpegAvailable: true,
 		FFmpegPath:      "/opt/homebrew/bin/ffmpeg",
-		UVAvailable:     true,
-		PythonPath:      "/opt/homebrew/bin/python3",
 		SherpaAvailable: true,
-		SherpaVersion:   "1.12.0-fake",
+		SherpaVersion:   "2.0.4-fake",
 		ModelsDir:       filepath.Join(s.tempDir, "models"),
 		WorkersDir:      "workers",
 	}, nil
