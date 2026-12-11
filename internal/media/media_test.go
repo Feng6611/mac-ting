@@ -50,8 +50,8 @@ func TestWAVInfoAndAtomicNormalize(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := NormalizeToWAV(t.Context(), ffmpeg, src+".missing", dst); err == nil {
-		t.Fatal("normalization unexpectedly succeeded")
+	if _, err := NormalizeToWAV(t.Context(), ffmpeg, src+".missing", dst); !errors.Is(err, errUnreadableAudio) {
+		t.Fatalf("expected readable import failure, got %v", err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
@@ -64,5 +64,26 @@ func TestWAVInfoAndAtomicNormalize(t *testing.T) {
 	}
 	if files, err := os.ReadDir(dir); err != nil || len(files) != 2 {
 		t.Fatalf("normalization leaked temp files: %v, %v", files, err)
+	}
+}
+
+func TestNormalizationFilter(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		levels []audioLevel
+		filter string
+	}{
+		{"ordinary mono", []audioLevel{{-4, -22}}, ""},
+		{"ordinary stereo", []audioLevel{{-8, -24}, {-7, -26}}, ""},
+		{"near-silent left", []audioLevel{{-40, -62}, {-8, -25}}, "pan=mono|c0=c1"},
+		{"quiet stereo", []audioLevel{{-15, -33}, {-12, -35}}, "aformat=channel_layouts=mono," + quietGainFilter},
+		{"quiet array", []audioLevel{{-12, -38}, {-19, -40}, {-10, -37}}, "pan=mono|c0=c2," + quietGainFilter},
+		{"quiet RMS with strong peak", []audioLevel{{-3, -42}}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := chooseNormalizationFilter(tc.levels); got != tc.filter {
+				t.Errorf("filter = %q, want %q", got, tc.filter)
+			}
+		})
 	}
 }

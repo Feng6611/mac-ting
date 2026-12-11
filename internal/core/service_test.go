@@ -62,8 +62,18 @@ func TestImportSerialTranscriptionAndExport(t *testing.T) {
 	// Hold normalization until the test has observed the importing state.
 	ffmpeg := filepath.Join(workDir, "ffmpeg-test")
 	gate := filepath.Join(workDir, "import-gate")
-	// Block on a FIFO while following the same source and destination argument layout as ffmpeg.
-	require(t, os.WriteFile(ffmpeg, []byte("#!/bin/sh\nread -r signal < \"$TING_TEST_IMPORT_GATE\"\nfor dst do :; done\ncp \"$6\" \"$dst\"\n"), 0o700))
+	require(t, os.WriteFile(ffmpeg, []byte(`#!/bin/sh
+while [ "$1" != "-i" ]; do shift; done
+src=$2
+for dst do :; done
+if [ "$dst" = "-" ]; then
+    echo '[Parsed_astats_1 @ test] Peak level dB: -3' >&2
+    echo '[Parsed_astats_1 @ test] RMS level dB: -18' >&2
+    exit 0
+fi
+read -r signal < "$TING_TEST_IMPORT_GATE"
+cp "$src" "$dst"
+`), 0o700))
 	t.Setenv("TING_TEST_IMPORT_GATE", gate)
 	require(t, syscall.Mkfifo(gate, 0o600))
 	gateFile, err := os.OpenFile(gate, os.O_RDWR, 0)

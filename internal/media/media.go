@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 )
 
 const WaveformBins = 200
@@ -44,18 +43,27 @@ func NormalizeToWAV(ctx context.Context, ffmpegPath, srcPath, dstPath string) (I
 	if err := tmp.Close(); err != nil {
 		return Info{}, err
 	}
-	cmd := exec.CommandContext(ctx, ffmpegPath, "-hide_banner", "-loglevel", "error", "-y", "-i", srcPath,
-		"-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", tmp.Name())
-	out, err := cmd.CombinedOutput()
-	if ctx.Err() != nil {
-		return Info{}, ctx.Err()
-	}
+	filter, err := normalizationFilter(ctx, ffmpegPath, srcPath)
 	if err != nil {
-		return Info{}, fmt.Errorf("ffmpeg: %w: %s", err, strings.TrimSpace(string(out)))
+		return Info{}, err
+	}
+	args := []string{"-loglevel", "error", "-y", "-i", srcPath, "-vn", "-sn", "-dn"}
+	if filter != "" {
+		args = append(args, "-af", filter)
+	}
+	out, err := runAudioFFmpeg(ctx, ffmpegPath, append(args, "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", tmp.Name())...)
+	if err != nil {
+		if ctx.Err() != nil {
+			return Info{}, ctx.Err()
+		}
+		return Info{}, unreadableAudio(srcPath, err, out)
 	}
 	info, err := extractWAVInfo(ctx, tmp.Name(), WaveformBins, true)
 	if err != nil {
-		return Info{}, err
+		if ctx.Err() != nil {
+			return Info{}, ctx.Err()
+		}
+		return Info{}, unreadableAudio(srcPath, err, "")
 	}
 	if err := ctx.Err(); err != nil {
 		return Info{}, err
