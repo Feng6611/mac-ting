@@ -58,3 +58,24 @@ go test ./internal/media -run '^TestFarfieldEval$' -count=1 -v
 ## 工程验证
 
 通过零 CGO 的 darwin/arm64 和 darwin/amd64 构建、`go vet ./...`、`go test ./...`、`go tool mygo vet .`，以及用 c1 真机录音运行的 `TestLiveChinesePipeline`。实际转写评测在 arm64 上执行。
+
+## 原生解码（afconvert + Go 归一化）
+
+移除外部 `ffmpeg` 依赖，改为 `/usr/bin/afconvert -f caff -d LEF32@16000 --src-complexity bats -r 127` 解码到临时 CAF，再由纯 Go 完成声道测量/选路、动态增益（`dynaudnorm` 同参数移植：`f=250`、`g=11`、`p=0.9`、`m=12`、`r=0.018`、`t=0.003`）与 16 kHz mono WAV 写出。
+
+| 录音 | FFmpeg CER → 原生 CER | 段数（FFmpeg → 原生） | 总耗时（FFmpeg → 原生） | Worker 峰值 RSS |
+| --- | ---: | ---: | ---: | ---: |
+| AISHELL-4 L | 46.40% → 45.97% | 354 → 358 | 36.85 s → 49.63 s | 686.4 MiB |
+| AISHELL-4 S | 15.67% → 15.89% | 277 → 291 | 47.90 s → 60.27 s | 777.6 MiB |
+| RAMC | 5.32% → 5.32% | 168 → 168 | 40.17 s → 46.65 s | 648.0 MiB |
+| c1 | 3.70% → 3.70% | 1 → 1 | 0.98 s → 1.09 s | 585.7 MiB |
+| c2 | 20.45% → 20.45% | 1 → 1 | 0.79 s → 1.08 s | 576.8 MiB |
+| c3 | 0.00% → 0.00% | 1 → 1 | 0.80 s → 1.06 s | 578.5 MiB |
+| c4 | 0.00% → 2.33% | 1 → 1 | 0.78 s → 1.07 s | 575.9 MiB |
+| c5 | 11.73% → 11.73% | 14 → 14 | 3.80 s → 5.34 s | 645.3 MiB |
+| c6 | 2.44% → 2.44% | 1 → 1 | 0.82 s → 1.13 s | 577.2 MiB |
+| c7 | 拒绝导入 → 拒绝导入 | — | 0.03 s → 0.12 s | — |
+
+多格式兼容测试（`c1.*`）：`aac`、`aiff`、`caf`、`flac`、`mov`、`opus` 均为 3.70% CER；`mkv`、`webm`、`wma` 被拒绝并返回可读中文提示。
+
+注：c4（48 kHz 24-bit 立体声 WAV）在 CoreAudio 重采样下出现 1 字同音差异（「记录表格」→「进录表格」，1/43 = 2.33%）；L 总耗时为原基线的 1.35×。

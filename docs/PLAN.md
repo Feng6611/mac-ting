@@ -8,7 +8,7 @@
 |---|---|---|
 | 界面 | **MyGo 原生 UI**（`github.com/egoist/mygo v0.10.0`），三栏布局，简体中文，浅色/深色适配 | 独立菜单栏快速录音 |
 | 架构兼容 | Go 全程 `CGO_ENABLED=0`（支持 `darwin/arm64` 与 `darwin/amd64`）；离线 ASR 基于 `sherpa-onnx`（ONNX Runtime CPU，Intel Mac 与 M 系列原生可用） | Apple Silicon 专属 MLX 模型（Qwen3-ASR / mlx-whisper）作为扩展引擎接入 |
-| 导入与音频 | 支持拖入/选文件/选文件夹批量导入常见音视频；`ffmpeg` 统一转成受管 16kHz 单声道 16-bit PCM WAV 并预提取 200 段波形峰值 | 实时麦克风录制 |
+| 导入与音频 | 支持拖入/选文件/选文件夹批量导入常见音视频；macOS 原生 `afconvert` 解码 + Go 统一转成受管 16kHz 单声道 16-bit PCM WAV 并预提取 200 段波形峰值 | 实时麦克风录制 |
 | 多模型转写 | 内置 `SenseVoice-Small Int8`（默认，内置标点+ITN）、`Paraformer-zh 2024`（配 CT-Transformer 中文标点）、`Paraformer-zh Small Int8`；共用 `Silero VAD` 长音频自然断句。同一录音支持切换多模型重跑并保留多版本对比 | 说话人分离（Pyannote + CAM++）、热词词典 |
 | 音文联动校对 | `mygo/audio` 流式播放、精准 `Seek`、WSOLA **变速不变调（0.75×–2.0×）**、快进/快退 5s、单句循环；点击时间戳跳播、播放高亮跟随、行内修订文字（保留原稿可一键恢复）、重点星标与批注、`⌘Z / ⇧⌘Z` 撤销重做 | 段落合并与拆分 |
 | 检索与导出 | 当前录音内定位 + 跨录音全文检索；一键复制或原子导出为 Markdown（带时间戳 / 纯段落）、TXT、SRT、JSON，支持整项目批量导出 | 本地/API 大模型自动总结纪要 |

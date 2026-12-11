@@ -4,7 +4,7 @@
 
 ## 能做什么
 
-- 拖入或批量导入常见音视频：m4a、mp3、wav、flac、aac、ogg、opus、amr、wma、mp4、mov、mkv、webm
+- 拖入或批量导入常见音视频：m4a、mp3、wav、flac、aac、ogg、opus、aiff、caf、mp4、mov（暂不支持 mkv、webm、wma，可先转换为 m4a、mp3 或 wav）
 - 离线转写：SenseVoice-Small（默认，自带标点与数字规整）、Paraformer-zh；Silero VAD 给长录音自然断句
 - 音文联动校对：点句跳播、播放高亮、0.75×–2× 变速不变调、单句循环、行内修订（保留模型原稿）、星标与批注、撤销重做
 - 同一录音可换模型重跑，多版本并存，不覆盖人工修订
@@ -12,18 +12,13 @@
 
 ## 运行前提
 
-| 依赖 | 用途 | 安装 |
-|---|---|---|
-| `ffmpeg` | 把各种音视频解码成 16 kHz 单声道 WAV | `brew install ffmpeg` |
-
-应用包自带 Go 转写子进程、sherpa-onnx 和 ONNX Runtime，无需安装 Python 或 uv。在应用内下载识别模型后即可离线转写。模型保存在 `~/Library/Application Support/Ting/models/`。
+无外部依赖。音频解码使用 macOS 系统自带的 `afconvert`，应用包自带 Go 转写子进程、sherpa-onnx 和 ONNX Runtime，无需安装 ffmpeg、Python 或 uv。在应用内下载识别模型后即可离线转写。模型保存在 `~/Library/Application Support/Ting/models/`。
 
 ## 安装
 
 1. 从 [Releases](../../releases) 下载 `ting-<版本>.dmg`，把「听录」拖进「应用程序」。
-2. 安装 ffmpeg：`brew install ffmpeg`。
-3. 首次打开前放行（见下）。
-4. 打开听录，在「本地模型管理」里下载 SenseVoice-Small（约 230 MB），之后即可离线转写。
+2. 首次打开前放行（见下）。
+3. 打开听录，在「本地模型管理」里下载 SenseVoice-Small（约 230 MB），之后即可离线转写。
 
 ### 首次打开：放行未签名应用
 
