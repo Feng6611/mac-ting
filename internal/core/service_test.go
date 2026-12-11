@@ -66,10 +66,8 @@ func TestImportSerialTranscriptionAndExport(t *testing.T) {
 while [ "$1" != "-i" ]; do shift; done
 src=$2
 for dst do :; done
-if [ "$dst" = "-" ]; then
-    echo '[Parsed_astats_1 @ test] Peak level dB: -3' >&2
-    echo '[Parsed_astats_1 @ test] RMS level dB: -18' >&2
-    exit 0
+if [ "$dst" = "pipe:1" ]; then
+    exec cat "$src"
 fi
 read -r signal < "$TING_TEST_IMPORT_GATE"
 cp "$src" "$dst"

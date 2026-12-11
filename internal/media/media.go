@@ -51,12 +51,13 @@ func NormalizeToWAV(ctx context.Context, ffmpegPath, srcPath, dstPath string) (I
 	if filter != "" {
 		args = append(args, "-af", filter)
 	}
-	out, err := runAudioFFmpeg(ctx, ffmpegPath, append(args, "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", tmp.Name())...)
+	cmd := audioFFmpegCommand(ctx, ffmpegPath, append(args, "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", tmp.Name())...)
+	out, err := cmd.CombinedOutput()
 	if err != nil {
 		if ctx.Err() != nil {
 			return Info{}, ctx.Err()
 		}
-		return Info{}, unreadableAudio(srcPath, err, out)
+		return Info{}, unreadableAudio(srcPath, err, string(out))
 	}
 	info, err := extractWAVInfo(ctx, tmp.Name(), WaveformBins, true)
 	if err != nil {
