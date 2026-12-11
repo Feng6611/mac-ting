@@ -20,7 +20,7 @@
 
 ## 安装
 
-从 [Releases](../../releases) 下载 dmg，把「听录」拖进「应用程序」。0.1.0 为 ad-hoc 签名、未公证，首次打开需在 Finder 里右键 → 打开，或执行：
+从 [Releases](../../releases) 下载 dmg，把「听录」拖进「应用程序」。目前版本为 ad-hoc 签名、未公证，首次打开需在 Finder 里右键 → 打开，或执行：
 
 ```sh
 xattr -dr com.apple.quarantine /Applications/ting.app
