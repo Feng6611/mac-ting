@@ -14,15 +14,17 @@ import (
 	"runtime"
 	"strings"
 	"sync"
-	"unsafe"
 
 	"github.com/ebitengine/purego"
 )
 
 const (
-	sampleRate       = 16000
-	vadWindow        = 512
-	maxSpeechSeconds = 25
+	sampleRate    = 16000
+	vadWindow     = 512
+	vadThreshold  = 0.45
+	vadMinSilence = 0.40
+	vadMinSpeech  = 0.25
+	vadLongSpeech = 35
 )
 
 var controlTag = regexp.MustCompile(`<\|[^<>]*\|>`)
@@ -105,11 +107,11 @@ func Open(libDir string, cfg Config) (*Recognizer, error) {
 	r.vad = vadModelConfig{
 		sileroVad: sileroVadModelConfig{
 			model:              cString(cfg.VADModelPath),
-			threshold:          0.5,
-			minSilenceDuration: 0.45,
-			minSpeechDuration:  0.25,
+			threshold:          vadThreshold,
+			minSilenceDuration: vadMinSilence,
+			minSpeechDuration:  vadMinSpeech,
 			windowSize:         vadWindow,
-			maxSpeechDuration:  maxSpeechSeconds,
+			maxSpeechDuration:  vadLongSpeech,
 		},
 		sampleRate: sampleRate,
 		numThreads: 1,
@@ -174,11 +176,6 @@ func (r *Recognizer) Close() error {
 	return err
 }
 
-type audioSegment struct {
-	start   int64
-	samples []float32
-}
-
 // TranscribeWAV transcribes 16 kHz mono signed 16-bit PCM WAV audio. Calls on a
 // recognizer are serialized. The synchronous callback must not reenter it.
 func (r *Recognizer) TranscribeWAV(ctx context.Context, path string, onSegment func(startMs, endMs int64, text string)) error {
@@ -227,19 +224,29 @@ func (r *Recognizer) TranscribePCM(ctx context.Context, source *io.SectionReader
 	if err != nil {
 		return err
 	}
+	var previousText string
+	var audio sampleBuffer
 	for i, segment := range segments {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		text, err := r.decode(segment.samples)
+		samples, err := audio.read(source, segment.start-segment.overlapBefore, segment.end+segment.overlapAfter)
+		if err != nil {
+			return err
+		}
+		text, err := r.decode(samples)
 		if err != nil {
 			return err
 		}
 		if err := ctx.Err(); err != nil {
 			return err
 		}
+		if segment.overlapBefore != 0 {
+			text = trimRepeatedPrefix(previousText, text)
+		}
+		previousText = text
 		if text != "" {
-			onSegment(segment.start*1000/sampleRate, (segment.start+int64(len(segment.samples)))*1000/sampleRate, text)
+			onSegment(segment.start*1000/sampleRate, segment.end*1000/sampleRate, text)
 		}
 		if onProgress != nil {
 			onProgress(i+1, len(segments))
@@ -278,26 +285,22 @@ func (r *Recognizer) decode(samples []float32) (string, error) {
 }
 
 func (a *nativeAPI) drainVAD(vad uintptr, frames int64, segments *[]audioSegment) error {
-	const limit = maxSpeechSeconds * sampleRate
 	for a.emptyVAD(vad) == 0 {
 		segment := a.frontVAD(vad)
 		if segment == nil {
 			return fmt.Errorf("sherpa-onnx VAD returned no segment")
 		}
 		start := segment.start
-		n := min(int64(segment.n), frames-start)
-		if start < 0 || segment.n < 0 || (n > 0 && segment.samples == nil) {
+		end := min(start+int64(segment.n), frames)
+		if start < 0 || segment.n < 0 || (end > start && segment.samples == nil) {
 			a.destroySegment(segment)
 			return fmt.Errorf("sherpa-onnx VAD returned invalid segment data")
 		}
-		if n > 0 {
-			// Copy before releasing the C snapshot and trim final-window padding.
-			samples := append([]float32(nil), unsafe.Slice(segment.samples, n)...)
-			for offset := 0; offset < len(samples); offset += limit {
-				*segments = append(*segments, audioSegment{
-					start:   start + int64(offset),
-					samples: samples[offset:min(offset+limit, len(samples))],
-				})
+		if end > start {
+			if i := len(*segments) - 1; i >= 0 && (*segments)[i].end == start {
+				(*segments)[i].end = end
+			} else {
+				*segments = append(*segments, audioSegment{start: start, end: end})
 			}
 		}
 		a.destroySegment(segment)

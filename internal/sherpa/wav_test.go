@@ -60,18 +60,19 @@ func TestWAVFormat(t *testing.T) {
 }
 
 func TestVADSegments(t *testing.T) {
-	const limit = maxSpeechSeconds * sampleRate
+	const limit = splitLimit
 	for _, tc := range []struct {
 		name       string
 		frames     int
 		sample     int16
 		vadSamples int32
 		lengths    []int
+		starts     []int64
 	}{
-		{"short fallback", 600, 8, 0, []int{600}},
-		{"silence", 600, 0, 0, nil},
-		{"long fallback disabled", 31 * sampleRate, 8, 0, nil},
-		{"trim and split", limit + 1, 200, limit + vadWindow, []int{limit, 1}},
+		{"short fallback", 600, 8, 0, []int{600}, []int64{0}},
+		{"silence", 600, 0, 0, nil, nil},
+		{"long fallback disabled", 31 * sampleRate, 8, 0, nil, nil},
+		{"trim and split", limit + 1, 200, limit + vadWindow, []int{softLimit, limit + 1 - softLimit}, []int64{0, softLimit}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			data := make([]byte, tc.frames*2)
@@ -115,10 +116,10 @@ func TestVADSegments(t *testing.T) {
 			}
 			var lengths []int
 			for i, segment := range segments {
-				if segment.start != int64(i*limit) {
+				if i >= len(tc.starts) || segment.start != tc.starts[i] {
 					t.Errorf("start %+v", segment.start)
 				}
-				lengths = append(lengths, len(segment.samples))
+				lengths = append(lengths, int(segment.end-segment.start))
 			}
 			if !reflect.DeepEqual(lengths, tc.lengths) || !flushed || windows != (tc.frames+vadWindow-1)/vadWindow {
 				t.Fatalf("spans %v, flushed %v, windows %d", lengths, flushed, windows)

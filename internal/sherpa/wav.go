@@ -3,6 +3,7 @@
 package sherpa
 
 import (
+	"bufio"
 	"context"
 	"encoding/binary"
 	"fmt"
@@ -63,7 +64,8 @@ func wavPCM(f *os.File) (*io.SectionReader, error) {
 
 func (r *Recognizer) speechSegments(ctx context.Context, source *io.SectionReader) ([]audioSegment, error) {
 	a := r.api
-	vad := a.createVAD(&r.vad, 120)
+	const bufferSeconds = 120
+	vad := a.createVAD(&r.vad, bufferSeconds)
 	runtime.KeepAlive(&r.vad)
 	if vad == 0 {
 		return nil, fmt.Errorf("sherpa-onnx could not create the Silero VAD")
@@ -71,10 +73,8 @@ func (r *Recognizer) speechSegments(ctx context.Context, source *io.SectionReade
 	defer a.destroyVAD(vad)
 
 	frames := source.Size() / 2
-	var shortClip []float32
-	if frames <= 30*sampleRate {
-		shortClip = make([]float32, 0, frames)
-	}
+	shortClip := frames <= 30*sampleRate
+	input := bufio.NewReaderSize(io.NewSectionReader(source, 0, source.Size()), 64*1024)
 	var segments []audioSegment
 	var nonzero bool
 	var pcm [2 * vadWindow]byte
@@ -84,14 +84,13 @@ func (r *Recognizer) speechSegments(ctx context.Context, source *io.SectionReade
 			return nil, err
 		}
 		n := int(min(vadWindow, frames-start))
-		if _, err := io.ReadFull(source, pcm[:2*n]); err != nil {
+		if _, err := io.ReadFull(input, pcm[:2*n]); err != nil {
 			return nil, fmt.Errorf("%w: WAV 音频数据不完整（%v）", ErrInvalidAudio, err)
 		}
 		for i := range n {
 			samples[i] = float32(int16(binary.LittleEndian.Uint16(pcm[2*i:]))) / 32768
 		}
-		if shortClip != nil {
-			shortClip = append(shortClip, samples[:n]...)
+		if shortClip && !nonzero {
 			for _, sample := range samples[:n] {
 				nonzero = nonzero || sample != 0
 			}
@@ -99,6 +98,12 @@ func (r *Recognizer) speechSegments(ctx context.Context, source *io.SectionReade
 		clear(samples[n:])
 		a.acceptVAD(vad, &samples[0], vadWindow)
 		runtime.KeepAlive(samples)
+		// Keep sustained speech within the native ring buffer. A span that
+		// resumes immediately after a flush is joined in drainVAD.
+		const flushEvery = (bufferSeconds / 2) * sampleRate / vadWindow
+		if (start/vadWindow+1)%flushEvery == 0 && start+int64(n) < frames {
+			a.flushVAD(vad)
+		}
 		if err := a.drainVAD(vad, frames, &segments); err != nil {
 			return nil, err
 		}
@@ -108,7 +113,7 @@ func (r *Recognizer) speechSegments(ctx context.Context, source *io.SectionReade
 		return nil, err
 	}
 	if len(segments) == 0 && nonzero {
-		segments = append(segments, audioSegment{samples: shortClip})
+		segments = append(segments, audioSegment{end: frames})
 	}
-	return segments, nil
+	return planSegments(ctx, source, segments)
 }
