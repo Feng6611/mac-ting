@@ -3,7 +3,9 @@
 package sherpa
 
 import (
+	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"unsafe"
@@ -13,8 +15,32 @@ import (
 
 const abiVersion = "2.0.4"
 
+var ErrUnavailable = errors.New("sherpa-onnx unavailable")
+
+// LibraryDir resolves the libraries beside the bundled helper, or in a dev override.
+func LibraryDir() (string, error) {
+	if dir := os.Getenv("TING_SHERPA_LIB"); dir != "" {
+		return dir, nil
+	}
+	exe, err := os.Executable()
+	return filepath.Dir(exe), err
+}
+
+func Probe(libDir string) (string, error) {
+	api, err := loadAPI(libDir)
+	if err != nil {
+		return "", err
+	}
+	return abiVersion, purego.Dlclose(api.library)
+}
+
 type nativeAPI struct {
 	library uintptr
+
+	createPunctuation   func(*offlinePunctuationConfig) uintptr
+	destroyPunctuation  func(uintptr)
+	addPunctuation      func(uintptr, *byte) *byte
+	freePunctuationText func(*byte)
 
 	createRecognizer  func(*offlineRecognizerConfig) uintptr
 	destroyRecognizer func(uintptr)
@@ -35,7 +61,12 @@ type nativeAPI struct {
 	destroySegment func(*speechSegment)
 }
 
-func loadAPI(libDir string) (*nativeAPI, error) {
+func loadAPI(libDir string) (api *nativeAPI, err error) {
+	defer func() {
+		if err != nil {
+			err = fmt.Errorf("%w: %w", ErrUnavailable, err)
+		}
+	}()
 	path, err := filepath.Abs(filepath.Join(libDir, "libsherpa-onnx-c-api.dylib"))
 	if err != nil {
 		return nil, err
@@ -45,7 +76,7 @@ func loadAPI(libDir string) (*nativeAPI, error) {
 	if err != nil {
 		return nil, fmt.Errorf("load %s: %w", path, err)
 	}
-	api := &nativeAPI{library: handle}
+	api = &nativeAPI{library: handle}
 	if err := api.bind(); err != nil {
 		_ = purego.Dlclose(handle)
 		return nil, err
@@ -84,8 +115,16 @@ func (a *nativeAPI) bind() error {
 		{"VoiceActivityDetectorPop", &a.popVAD},
 		{"VoiceActivityDetectorFlush", &a.flushVAD},
 		{"DestroySpeechSegment", &a.destroySegment},
+		{"CreateOfflinePunctuation", &a.createPunctuation},
+		{"DestroyOfflinePunctuation", &a.destroyPunctuation},
+		{"OfflinePunctuationAddPunct", &a.addPunctuation},
+		{"OfflinePunctuationFreeText", &a.freePunctuationText},
 	} {
 		name := "SherpaOnnx" + symbol.name
+		// These two v2.0.4 symbols omit "Onnx" in the C header.
+		if symbol.name == "OfflinePunctuationAddPunct" || symbol.name == "OfflinePunctuationFreeText" {
+			name = "Sherpa" + symbol.name
+		}
 		// RegisterLibFunc panics on a missing symbol; report it as a load error.
 		if _, err := purego.Dlsym(a.library, name); err != nil {
 			return fmt.Errorf("resolve %s: %w", name, err)

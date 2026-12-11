@@ -85,7 +85,7 @@ func (r *Recognizer) speechSegments(ctx context.Context, source *io.SectionReade
 		}
 		n := int(min(vadWindow, frames-start))
 		if _, err := io.ReadFull(source, pcm[:2*n]); err != nil {
-			return nil, fmt.Errorf("read WAV PCM: %w", err)
+			return nil, fmt.Errorf("%w: WAV 音频数据不完整（%v）", ErrInvalidAudio, err)
 		}
 		for i := range n {
 			samples[i] = float32(int16(binary.LittleEndian.Uint16(pcm[2*i:]))) / 32768

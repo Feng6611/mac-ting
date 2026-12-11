@@ -246,3 +246,10 @@ type offlineRecognizerResult struct {
 	segmentTextsArr   **byte
 	segmentCount      int32
 }
+
+type offlinePunctuationConfig struct {
+	ctTransformer *byte
+	numThreads    int32
+	debug         int32
+	provider      *byte
+}
