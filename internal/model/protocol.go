@@ -51,8 +51,8 @@ type ModelInfo struct {
 // EnvStatus reports local runtime readiness for audio conversion and ASR.
 type EnvStatus struct {
 	Arch              string `json:"arch"` // "arm64" or "amd64"
-	FFmpegAvailable   bool   `json:"ffmpegAvailable"`
-	FFmpegPath        string `json:"ffmpegPath,omitempty"`
+	AudioDecoderAvailable bool   `json:"audioDecoderAvailable"`
+	AudioDecoder        string `json:"audioDecoder,omitempty"`
 	UVAvailable       bool   `json:"uvAvailable"`
 	PythonPath        string `json:"pythonPath,omitempty"`
 	SherpaAvailable   bool   `json:"sherpaAvailable"`

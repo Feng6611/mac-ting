@@ -60,17 +60,11 @@ func TestImportSerialTranscriptionAndExport(t *testing.T) {
 	}
 
 	// Hold normalization until the test has observed the importing state.
-	ffmpeg := filepath.Join(workDir, "ffmpeg-test")
+	decoder := filepath.Join(workDir, "afconvert-test")
 	gate := filepath.Join(workDir, "import-gate")
-	require(t, os.WriteFile(ffmpeg, []byte(`#!/bin/sh
-while [ "$1" != "-i" ]; do shift; done
-src=$2
-for dst do :; done
-if [ "$dst" = "pipe:1" ]; then
-    exec cat "$src"
-fi
+	require(t, os.WriteFile(decoder, []byte(`#!/bin/sh
 read -r signal < "$TING_TEST_IMPORT_GATE"
-cp "$src" "$dst"
+exec /usr/bin/afconvert "$@"
 `), 0o700))
 	t.Setenv("TING_TEST_IMPORT_GATE", gate)
 	require(t, syscall.Mkfifo(gate, 0o600))
@@ -79,7 +73,7 @@ cp "$src" "$dst"
 	defer gateFile.Close()
 
 	backend := controlledRunner{started: make(chan chan struct{}, 1)}
-	s, err := Open(Options{DataDir: workDir, WorkersDir: workersDir, FFmpegPath: ffmpeg, Runner: backend})
+	s, err := Open(Options{DataDir: workDir, WorkersDir: workersDir, AudioDecoder: decoder, Runner: backend})
 	require(t, err)
 	t.Cleanup(func() { require(t, s.Close()) })
 	changes := make(chan struct{}, 1)

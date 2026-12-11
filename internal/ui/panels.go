@@ -43,11 +43,11 @@ func (a *App) modelsModal(c *ui.Context) {
 					archLabel = "Intel Mac (amd64)"
 				}
 				statusChip(c, archLabel, true)
-				ffmpegLbl := "ffmpeg 就绪"
-				if !a.env.FFmpegAvailable {
-					ffmpegLbl = "缺少 ffmpeg"
+				decoderLbl := "音频转换就绪"
+				if !a.env.AudioDecoderAvailable {
+					decoderLbl = "系统音频转换工具不可用"
 				}
-				statusChip(c, ffmpegLbl, a.env.FFmpegAvailable)
+				statusChip(c, decoderLbl, a.env.AudioDecoderAvailable)
 				sherpaLbl := "sherpa-onnx 就绪"
 				if a.env.SherpaVersion != "" {
 					sherpaLbl = "sherpa-onnx " + a.env.SherpaVersion

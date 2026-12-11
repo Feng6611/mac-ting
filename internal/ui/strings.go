@@ -69,7 +69,7 @@ const (
 
 	// Transcript & Proofreading
 	sImportingTitle    = "正在处理音频文件"
-	sImportingDesc     = "使用本机 ffmpeg 转换为 16kHz 标准音频并提取波形，马上就好…"
+	sImportingDesc     = "正在转换为 16kHz 标准音频并提取波形，马上就好…"
 	sFailedTitle       = "处理失败"
 	sUntranscribedHead = "音频已就绪，选择本地模型即可开始离线转写"
 	sUntranscribedSub  = "支持对同一条录音用多个本地模型分别转写并保留全部版本，方便横向对比。"

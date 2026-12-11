@@ -51,10 +51,10 @@ func TestLiveChinesePipeline(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Environment: %v", err)
 	}
-	if !env.FFmpegAvailable || !env.SherpaAvailable {
+	if !env.AudioDecoderAvailable || !env.SherpaAvailable {
 		t.Fatalf("environment not ready: %+v", env)
 	}
-	t.Logf("Env: arch=%s ffmpeg=%s sherpa=%s", env.Arch, env.FFmpegPath, env.SherpaVersion)
+	t.Logf("Env: arch=%s decoder=%s sherpa=%s", env.Arch, env.AudioDecoder, env.SherpaVersion)
 
 	models, err := svc.Models(ctx)
 	if err != nil {
@@ -70,7 +70,7 @@ func TestLiveChinesePipeline(t *testing.T) {
 		t.Fatalf("sensevoice-small-int8 not installed in %s", modelsDir)
 	}
 
-	// 2. Import real .m4a file (triggers real ffmpeg normalization + waveform extraction)
+	// 2. Import real .m4a file (triggers real native normalization + waveform extraction)
 	projs, err := svc.Projects(ctx)
 	if err != nil || len(projs) == 0 {
 		t.Fatalf("Projects: %v (%d)", err, len(projs))

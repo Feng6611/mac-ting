@@ -94,9 +94,9 @@ func (s *Service) importTask(record model.RecordingSummary, source string) *task
 	destination := s.audioPath(record.ID)
 	var info media.Info
 	t.work = func(ctx context.Context) error {
-		ffmpeg, _ := media.FindFFmpeg(s.ffmpegPath)
+		decoder, _ := media.FindDecoder(s.audioDecoder)
 		var err error
-		info, err = media.NormalizeToWAV(ctx, ffmpeg, source, destination)
+		info, err = media.NormalizeToWAV(ctx, decoder, source, destination)
 		return err
 	}
 	t.finish = func(ctx context.Context, state model.JobState, message string) error {

@@ -689,8 +689,8 @@ func (s *Service) Search(ctx context.Context, projectID, query string) ([]model.
 func (s *Service) Environment(ctx context.Context) (model.EnvStatus, error) {
 	return model.EnvStatus{
 		Arch:            runtime.GOARCH,
-		FFmpegAvailable: true,
-		FFmpegPath:      "/opt/homebrew/bin/ffmpeg",
+		AudioDecoderAvailable: true,
+		AudioDecoder:          "/usr/bin/afconvert",
 		SherpaAvailable: true,
 		SherpaVersion:   "2.0.4-fake",
 		ModelsDir:       filepath.Join(s.tempDir, "models"),

@@ -10,6 +10,7 @@ import (
 	"slices"
 	"sync"
 
+	"ting/internal/media"
 	"ting/internal/model"
 	"ting/internal/runner"
 	"ting/internal/store"
@@ -19,7 +20,7 @@ type Options struct {
 	DataDir          string
 	WorkersDir       string
 	ModelsDir        string
-	FFmpegPath       string
+	AudioDecoder     string
 	Runner           runner.Backend
 	MaxImportWorkers int
 }
@@ -31,7 +32,7 @@ type Service struct {
 	workersDir string
 	modelsDir  string
 	audioDir   string
-	ffmpegPath string
+	audioDecoder string
 
 	mu        sync.Mutex
 	tasks     []*task
@@ -90,6 +91,7 @@ func Open(opts Options) (*Service, error) {
 			return nil, err
 		}
 	}
+	media.SweepTemp(audioDir)
 	db, err := store.Open(filepath.Join(dataDir, "ting.db"))
 	if err != nil {
 		return nil, fmt.Errorf("打开听录数据库: %w", err)
@@ -98,7 +100,7 @@ func Open(opts Options) (*Service, error) {
 	close(idle)
 	return &Service{
 		store: db, backend: opts.Runner, registry: registry, workersDir: workersDir, audioDir: audioDir,
-		modelsDir: modelsDir, ffmpegPath: opts.FFmpegPath, idle: idle,
+		modelsDir: modelsDir, audioDecoder: opts.AudioDecoder, idle: idle,
 		running: make(map[model.JobKind]int), subs: make(map[*subscription]struct{}),
 		limits: map[model.JobKind]int{model.JobImport: opts.MaxImportWorkers, model.JobTranscribe: 1, model.JobDownload: 1},
 	}, nil
@@ -303,7 +305,7 @@ func (s *Service) Search(ctx context.Context, projectID, query string) ([]model.
 }
 
 func (s *Service) Environment(ctx context.Context) (model.EnvStatus, error) {
-	return runner.CheckEnv(ctx, s.workersDir, s.modelsDir, s.ffmpegPath)
+	return runner.CheckEnv(ctx, s.workersDir, s.modelsDir, s.audioDecoder)
 }
 
 func (s *Service) modelSpec(id string) (model.ModelSpec, error) {

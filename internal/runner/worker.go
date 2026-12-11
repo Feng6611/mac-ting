@@ -46,10 +46,10 @@ func resolveHelper(workersDir string) string {
 	return filepath.Join(filepath.Dir(workersDir), "resources", "darwin", "ting-asr", "ting-asr")
 }
 
-func CheckEnv(ctx context.Context, workersDir, modelsDir, ffmpegPath string) (model.EnvStatus, error) {
-	ffmpeg, hasFFmpeg := media.FindFFmpeg(ffmpegPath)
+func CheckEnv(ctx context.Context, workersDir, modelsDir, audioDecoder string) (model.EnvStatus, error) {
+	decoder, hasDecoder := media.FindDecoder(audioDecoder)
 	status := model.EnvStatus{
-		Arch: runtime.GOARCH, FFmpegAvailable: hasFFmpeg, FFmpegPath: ffmpeg,
+		Arch: runtime.GOARCH, AudioDecoderAvailable: hasDecoder, AudioDecoder: decoder,
 		ModelsDir: modelsDir, WorkersDir: workersDir,
 	}
 	probeCtx, cancel := context.WithTimeout(ctx, 10*time.Second)

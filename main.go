@@ -70,7 +70,7 @@ func main() {
 					Multiple: true,
 					Filters: []mygo.FileFilter{{
 						Name:       "音视频文件",
-						Extensions: []string{"m4a", "mp3", "wav", "flac", "aac", "ogg", "opus", "amr", "wma", "mp4", "mov", "mkv", "webm"},
+						Extensions: []string{"m4a", "mp3", "wav", "flac", "aac", "ogg", "opus", "aiff", "caf", "mp4", "mov"},
 					}},
 				})
 			},

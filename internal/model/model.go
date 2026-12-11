@@ -225,10 +225,15 @@ var SupportedExtensions = map[string]bool{
 	".flac": true,
 	".ogg":  true,
 	".opus": true,
+	".aiff": true,
+	".aif":  true,
+	".caf":  true,
 	".amr":  true,
 	".wma":  true,
 	".mp4":  true,
 	".mov":  true,
+	".m4v":  true,
+	".3gp":  true,
 	".mkv":  true,
 	".webm": true,
 }
@@ -253,7 +258,7 @@ type Service interface {
 	Recording(ctx context.Context, id string) (RecordingDetail, error)
 	// ImportFiles accepts file paths and/or directory paths (scanned recursively
 	// for SupportedExtensions). It creates recordings immediately and runs
-	// ffmpeg normalization + waveform extraction in background jobs.
+	// audio normalization + waveform extraction in background jobs.
 	ImportFiles(ctx context.Context, projectID string, paths []string) ([]RecordingSummary, error)
 	UpdateRecording(ctx context.Context, id string, p RecordingPatch) (Recording, error)
 	DeleteRecording(ctx context.Context, id string) error
