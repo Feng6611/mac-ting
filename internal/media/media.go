@@ -2,12 +2,13 @@
 package media
 
 import (
+	"bufio"
 	"context"
 	"encoding/binary"
 	"fmt"
 	"io"
+	"math"
 	"os"
-	"os/exec"
 	"path/filepath"
 )
 
@@ -19,60 +20,113 @@ type Info struct {
 	Waveform   []float32
 }
 
-func FindFFmpeg(override string) (string, bool) {
-	for _, candidate := range []string{override, "ffmpeg", "/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg"} {
-		if candidate == "" {
-			continue
-		}
-		if path, err := exec.LookPath(candidate); err == nil {
-			return path, true
-		}
-	}
-	return "", false
-}
-
-func NormalizeToWAV(ctx context.Context, ffmpegPath, srcPath, dstPath string) (Info, error) {
-	if ffmpegPath == "" {
-		return Info{}, fmt.Errorf("找不到 ffmpeg")
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(dstPath), ".ting-*.tmp.wav")
-	if err != nil {
-		return Info{}, err
-	}
-	defer os.Remove(tmp.Name())
-	if err := tmp.Close(); err != nil {
-		return Info{}, err
-	}
-	filter, err := normalizationFilter(ctx, ffmpegPath, srcPath)
-	if err != nil {
-		return Info{}, err
-	}
-	args := []string{"-loglevel", "error", "-y", "-i", srcPath, "-vn", "-sn", "-dn"}
-	if filter != "" {
-		args = append(args, "-af", filter)
-	}
-	cmd := audioFFmpegCommand(ctx, ffmpegPath, append(args, "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", tmp.Name())...)
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		if ctx.Err() != nil {
-			return Info{}, ctx.Err()
-		}
-		return Info{}, unreadableAudio(srcPath, err, string(out))
-	}
-	info, err := extractWAVInfo(ctx, tmp.Name(), WaveformBins, true)
-	if err != nil {
-		if ctx.Err() != nil {
-			return Info{}, ctx.Err()
-		}
-		return Info{}, unreadableAudio(srcPath, err, "")
+// NormalizeToWAV decodes srcPath with the macOS converter and writes a managed
+// 16 kHz mono 16-bit PCM WAV to dstPath. Temporary files live next to dstPath
+// and are always removed.
+func NormalizeToWAV(ctx context.Context, decoder, srcPath, dstPath string) (Info, error) {
+	if decoder == "" {
+		return Info{}, fmt.Errorf("找不到系统音频转换工具")
 	}
 	if err := ctx.Err(); err != nil {
 		return Info{}, err
 	}
-	if err := os.Rename(tmp.Name(), dstPath); err != nil {
+	dir := filepath.Dir(dstPath)
+	caf, err := tempName(dir, ".ting-*.tmp.caf")
+	if err != nil {
 		return Info{}, err
 	}
-	return info, nil
+	defer os.Remove(caf)
+	if err := decodeToCAF(ctx, decoder, srcPath, caf); err != nil {
+		return Info{}, err
+	}
+	pcm, err := openCAF(caf)
+	if err != nil {
+		return Info{}, unreadableAudio(srcPath, err, "")
+	}
+	defer pcm.Close()
+	levels, err := measureChannels(ctx, pcm)
+	if err == nil {
+		var samples []float32
+		p := choosePlan(levels)
+		if samples, err = mixdown(ctx, pcm, p); err == nil {
+			if p.boost {
+				applyDynamicGain(samples, pcm.rate)
+			}
+			var tmp string
+			if tmp, err = tempName(dir, ".ting-*.tmp.wav"); err == nil {
+				defer os.Remove(tmp)
+				if err = writeWAVFile(tmp, samples, pcm.rate); err == nil {
+					var info Info
+					if info, err = extractWAVInfo(ctx, tmp, WaveformBins, true); err == nil {
+						if err = ctx.Err(); err == nil {
+							if err = os.Rename(tmp, dstPath); err == nil {
+								return info, nil
+							}
+							return Info{}, err
+						}
+					}
+				}
+			}
+		}
+	}
+	if ctx.Err() != nil {
+		return Info{}, ctx.Err()
+	}
+	return Info{}, unreadableAudio(srcPath, err, "")
+}
+
+// SweepTemp removes leftovers of interrupted imports from dir.
+func SweepTemp(dir string) {
+	for _, pattern := range []string{".ting-*.tmp.caf", ".ting-*.tmp.wav"} {
+		old, _ := filepath.Glob(filepath.Join(dir, pattern))
+		for _, name := range old {
+			_ = os.Remove(name)
+		}
+	}
+}
+
+func tempName(dir, pattern string) (string, error) {
+	f, err := os.CreateTemp(dir, pattern)
+	if err != nil {
+		return "", err
+	}
+	name := f.Name()
+	return name, f.Close()
+}
+
+func writeWAVFile(path string, samples []float32, rate int) error {
+	f, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	size := len(samples) * 2
+	var h [44]byte
+	le := binary.LittleEndian
+	copy(h[:], "RIFF")
+	le.PutUint32(h[4:], uint32(36+size))
+	copy(h[8:], "WAVEfmt ")
+	le.PutUint32(h[16:], 16)
+	le.PutUint16(h[20:], 1)
+	le.PutUint16(h[22:], 1)
+	le.PutUint32(h[24:], uint32(rate))
+	le.PutUint32(h[28:], uint32(rate*2))
+	le.PutUint16(h[32:], 2)
+	le.PutUint16(h[34:], 16)
+	copy(h[36:], "data")
+	le.PutUint32(h[40:], uint32(size))
+	w := bufio.NewWriterSize(f, 1<<20)
+	w.Write(h[:])
+	buf := make([]byte, 2)
+	for _, s := range samples {
+		v := math.Round(float64(s) * 32768)
+		le.PutUint16(buf, uint16(int16(max(-32768, min(32767, v)))))
+		w.Write(buf)
+	}
+	if err := w.Flush(); err != nil {
+		f.Close()
+		return err
+	}
+	return f.Close()
 }
 
 func ExtractWAVInfo(path string, bins int) (Info, error) {

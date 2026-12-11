@@ -21,9 +21,9 @@ import (
 // TestFarfieldEval scores the WAV import and the production worker together.
 // Either dataset can be run independently. See docs/farfield-eval.md.
 func TestFarfieldEval(t *testing.T) {
-	longDir, shortDir := os.Getenv("TING_EVAL_LONG"), os.Getenv("TING_EVAL_SHORT")
-	if longDir == "" && shortDir == "" {
-		t.Skip("set TING_EVAL_LONG or TING_EVAL_SHORT to a fixture directory")
+	longDir, shortDir, formatsDir := os.Getenv("TING_EVAL_LONG"), os.Getenv("TING_EVAL_SHORT"), os.Getenv("TING_EVAL_FORMATS")
+	if longDir == "" && shortDir == "" && formatsDir == "" {
+		t.Skip("set TING_EVAL_LONG, TING_EVAL_SHORT or TING_EVAL_FORMATS to a fixture directory")
 	}
 	helper := os.Getenv("TING_ASR_HELPER")
 	if helper == "" {
@@ -37,9 +37,9 @@ func TestFarfieldEval(t *testing.T) {
 		}
 		models = filepath.Join(config, "Ting", "models")
 	}
-	ffmpeg, ok := FindFFmpeg("")
+	decoder, ok := FindDecoder("")
 	if !ok {
-		t.Fatal("ffmpeg not found")
+		t.Fatal("macOS afconvert not found")
 	}
 
 	type fixture struct{ id, audio, ref string }
@@ -62,6 +62,20 @@ func TestFarfieldEval(t *testing.T) {
 		}
 	}
 
+	// TING_EVAL_FORMATS holds c1.<ext> in other containers. The reference text
+	// comes from TING_EVAL_SHORT/ref1.txt; unsupported containers must be rejected.
+	if formatsDir != "" && shortDir != "" {
+		files, _ := filepath.Glob(filepath.Join(formatsDir, "c1.*"))
+		for _, file := range files {
+			ext := filepath.Ext(file)
+			ref := filepath.Join(shortDir, "ref1.txt")
+			if ext == ".mkv" || ext == ".webm" || ext == ".wma" {
+				ref = ""
+			}
+			fixtures = append(fixtures, fixture{"c1" + ext, file, ref})
+		}
+	}
+
 	output := os.Getenv("TING_EVAL_OUT")
 	if output != "" {
 		if err := os.MkdirAll(output, 0o755); err != nil {
@@ -78,7 +92,7 @@ func TestFarfieldEval(t *testing.T) {
 			}
 			wav := filepath.Join(t.TempDir(), "normalized.wav")
 			start := time.Now()
-			info, err := NormalizeToWAV(t.Context(), ffmpeg, f.audio, wav)
+			info, err := NormalizeToWAV(t.Context(), decoder, f.audio, wav)
 			if f.ref == "" {
 				if err == nil {
 					t.Fatal("corrupt recording imported successfully")
