@@ -20,11 +20,24 @@
 
 ## 安装
 
-从 [Releases](../../releases) 下载 dmg，把「听录」拖进「应用程序」。目前版本为 ad-hoc 签名、未公证，首次打开需在 Finder 里右键 → 打开，或执行：
+1. 从 [Releases](../../releases) 下载 `ting-<版本>.dmg`，把「听录」拖进「应用程序」。
+2. 安装 ffmpeg：`brew install ffmpeg`。
+3. 首次打开前放行（见下）。
+4. 打开听录，在「本地模型管理」里下载 SenseVoice-Small（约 230 MB），之后即可离线转写。
 
-```sh
-xattr -dr com.apple.quarantine /Applications/ting.app
-```
+### 首次打开：放行未签名应用
+
+目前版本**没有 Apple Developer ID 签名，也未经公证**（仅 ad-hoc 签名），macOS 会提示「无法验证开发者」并拦截。应用功能不受影响，放行一次即可，任选一种：
+
+- **终端（推荐）**：
+
+  ```sh
+  xattr -dr com.apple.quarantine /Applications/ting.app
+  ```
+
+- **系统设置**：先双击打开一次让系统拦截，然后到「系统设置 → 隐私与安全性」，在页面底部点「仍要打开」，输入密码确认。
+
+macOS 15 及以后，Finder 里「右键 → 打开」已不能绕过这一提示，请用上面两种方式。正式签名与公证会在后续版本补上。
 
 ## 开发
 
